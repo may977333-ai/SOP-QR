@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOP QR Management System</title>
+<style>
+:root{--navy:#17324d;--blue:#1769aa;--bg:#f3f6fa;--line:#dce4ed;--muted:#64748b}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,"Myanmar Text",sans-serif;background:var(--bg);color:#172536}
+header{background:var(--navy);color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:21px;margin:0}header small{color:#d4e2ef}
+.wrap{max-width:1180px;margin:22px auto;padding:0 16px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,.btn{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:#fff;cursor:pointer;font-size:14px}
+button.secondary{background:#e5edf5;color:#17324d}button.danger{background:#b42318}
+button:disabled{opacity:.5;cursor:not-allowed}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 2px 8px #1b355008}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 6px}
+input,textarea,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff}
+textarea{min-height:155px;resize:vertical}
+.muted{color:var(--muted);font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:0 0 auto}
+.list{display:grid;gap:10px}.item{border:1px solid var(--line);border-radius:10px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+.item h3{margin:0 0 5px;font-size:16px}.tag{font-size:12px;background:#eaf2fb;color:#174b78;padding:4px 8px;border-radius:20px}
+.hidden{display:none!important}.viewer h2{margin-top:0}.doc{white-space:pre-wrap;line-height:1.7}.qrbox{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.qrbox canvas,.qrbox img{max-width:190px}
+#reader{max-width:500px;width:100%;margin-top:12px}
+.notice{padding:11px 13px;border-radius:8px;background:#fff7df;color:#754d00;font-size:13px;line-height:1.5}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.item{align-items:flex-start;flex-direction:column}.wrap{margin-top:14px}}
+@media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}.print-area{position:absolute;left:0;top:0;width:100%;text-align:center}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+<header><div><h1>📘 SOP QR Management System</h1><small>Standard Operating Procedure • QR Code Viewer</small></div><div class="row"><span id="totalCount">SOP: 0</span></div></header>
+<main class="wrap">
+<div id="home">
+ <div class="tabs"><button onclick="showTab('add')">＋ Add SOP</button><button class="secondary" onclick="showTab('scan')">▦ Scan QR</button><button class="secondary" onclick="showTab('list')">SOP Library</button></div>
+ <section id="tab-add" class="panel">
+  <h2>Add / Edit SOP</h2>
+  <div class="grid">
+   <div><label for="code">SOP Code *</label><input id="code" placeholder="ဥပမာ SOP-QC-001"></div>
+   <div><label for="title">SOP Title *</label><input id="title" placeholder="ဥပမာ Vehicle Inspection Procedure"></div>
+   <div><label for="department">Department</label><input id="department" placeholder="ဥပမာ Quality Control"></div>
+   <div><label for="version">Version / Revision</label><input id="version" placeholder="ဥပမာ Rev. 01"></div>
+  </div>
+  <label for="content">SOP အကြောင်းအရာ (စာသား)</label><textarea id="content" placeholder="ရည်ရွယ်ချက်၊ လုပ်ဆောင်ရမည့်အဆင့်များ၊ တာဝန်ရှိသူ စသည်တို့ကို ရေးထည့်ပါ..."></textarea>
+  <label for="pdf">SOP PDF ဖိုင် (ရွေးချယ်နိုင်သည်)</label><input id="pdf" type="file" accept="application/pdf">
+  <p class="muted">စာသားနှင့် PDF နှစ်မျိုးလုံး ထည့်နိုင်ပါတယ်။ PDF မထည့်လည်း ရပါတယ်။</p>
+  <div class="row"><button onclick="saveSop()">Save SOP & Create QR</button><button class="secondary" onclick="clearForm()">Clear</button><span id="formMsg" class="muted"></span></div>
+ </section>
+ <section id="tab-scan" class="panel hidden">
+  <h2>Scan SOP QR Code</h2><p class="muted">ဖုန်း Camera သို့မဟုတ် ကွန်ပျူတာ Webcam ဖြင့် QR ကိုဖတ်ပါ။ Camera ခွင့်ပြုချက်ပေးရန်လိုနိုင်သည်။</p>
+  <div class="row"><button onclick="startScanner()">Start Camera</button><button class="secondary" onclick="stopScanner()">Stop Camera</button></div>
+  <div id="reader"></div><p id="scanMsg" class="muted"></p>
+  <label for="manualUrl">သို့မဟုတ် SOP QR link ကို ထည့်ပါ</label><div class="row"><input id="manualUrl" placeholder="QR ထဲက link ကို ဒီမှာထည့်ပါ" style="flex:1"><button onclick="openManualLink()">Open</button></div>
+ </section>
+ <section id="tab-list" class="panel hidden">
+  <div class="row" style="justify-content:space-between"><h2>SOP Library</h2><input id="search" placeholder="Code / Title / Department ရှာရန်" oninput="renderList()" style="max-width:300px"></div>
+  <div id="sopList" class="list"></div>
+ </section>
+ <section class="panel">
+  <h3>QR Code အသုံးပြုရန် အရေးကြီးချက်</h3>
+  <div class="notice">ဒီဖိုင်က စတင်စမ်းသပ်နိုင်တဲ့ Browser Prototype ဖြစ်ပါတယ်။ Data ကို လက်ရှိ Browser/Computer ထဲမှာ သိမ်းပါတယ်။ QR ကို အခြားဖုန်းကနေ scan လုပ်နိုင်ဖို့ ဒီ Website ကို Server/Hosting ပေါ်တင်ပြီး Public URL ရရှိရပါမယ်။ အောက်က Website URL နေရာမှာ Hosting URL ကို ထည့်ပြီးမှ QR ထုတ်ပါ။</div>
+  <label for="baseUrl">Website URL (Hosting ပြီးမှ ထည့်ရန်)</label><input id="baseUrl" placeholder="ဥပမာ https://your-company.com/sop">
+  <p class="muted">URL မထည့်ထားသေးလျှင် QR ကို ဒီ Browser ထဲမှာပဲ စမ်းသပ်ကြည့်နိုင်ပါတယ်။</p>
+ </section>
+</div>
+<section id="viewer" class="panel viewer hidden">
+ <div class="row" style="justify-content:space-between"><button class="secondary" onclick="backHome()">← Back to SOP Library</button><span class="tag" id="viewCode"></span></div>
+ <h2 id="viewTitle"></h2><p class="muted" id="viewMeta"></p><hr>
+ <div id="viewContent" class="doc"></div>
+ <div id="pdfArea" class="hidden" style="margin-top:18px"><h3>Attached PDF</h3><a id="pdfLink" target="_blank" rel="noopener">Open / View PDF</a></div>
+</section>
+<section id="qrModal" class="panel hidden">
+ <h2>SOP QR Code</h2><div class="qrbox"><div id="qrcode"></div><div><strong id="qrTitle"></strong><p class="muted" id="qrLinkText"></p><div class="row"><button onclick="printQr()">Print QR</button><button class="secondary" onclick="copyQrLink()">Copy Link</button><button class="secondary" onclick="closeQr()">Close</button></div></div></div>
+ <div class="notice" style="margin-top:15px">ဒီ QR ကို ဖုန်းအခြားတစ်လုံးနဲ့ ဖတ်မယ်ဆိုရင် QR ထဲမှာ Hosting Website URL ပါဝင်ရပါမယ်။</div>
+</section>
+</main><footer>SOP QR Management System • Prototype</footer>
+<script>
+const DB_NAME='SOP_QR_DB', STORE='sops'; let db, editingId=null, scanner=null, currentQrLink='';
+function openDb(){return new Promise((resolve,reject)=>{let r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains(STORE)){let s=d.createObjectStore(STORE,{keyPath:'id'});s.createIndex('code','code',{unique:false})}};r.onsuccess=()=>{db=r.result;resolve(db)};r.onerror=()=>reject(r.error)})}
+function allSops(){return new Promise((resolve,reject)=>{let r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.updated-a.updated));r.onerror=()=>reject(r.error)})}
+function putSop(x){return new Promise((resolve,reject)=>{let r=db.transaction(STORE,'readwrite').objectStore(STORE).put(x);r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error)})}
+function getSop(id){return new Promise((resolve,reject)=>{let r=db.transaction(STORE).objectStore(STORE).get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function deleteSop(id){return new Promise((resolve,reject)=>{let r=db.transaction(STORE,'readwrite').objectStore(STORE).delete(id);r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error)})}
+function showTab(t){['add','scan','list'].forEach(x=>document.getElementById('tab-'+x).classList.toggle('hidden',x!==t));if(t==='list')renderList();if(t!=='scan')stopScanner()}
+function clearForm(){editingId=null;['code','title','department','version','content','pdf'].forEach(id=>document.getElementById(id).value='');document.getElementById('formMsg').textContent=''}
+async function saveSop(){
+ const code=document.getElementById('code').value.trim(),title=document.getElementById('title').value.trim();
+ if(!code||!title){alert('SOP Code နဲ့ SOP Title ဖြည့်ပေးပါ။');return}
+ let old=editingId?await getSop(editingId):null, f=document.getElementById('pdf').files[0], pdfData=old?.pdfData||null,pdfName=old?.pdfName||'';
+ if(f){if(f.type!=='application/pdf'){alert('PDF ဖိုင်သာ ထည့်နိုင်ပါတယ်။');return}if(f.size>15*1024*1024){alert('PDF ဖိုင်အရွယ်အစား 15MB ထက်မကျော်ရပါ။');return}pdfData=await fileToData(f);pdfName=f.name}
+ const item={id:editingId||('sop-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)),code,title,department:document.getElementById('department').value.trim(),version:document.getElementById('version').value.trim(),content:document.getElementById('content').value.trim(),pdfData,pdfName,updated:Date.now()};
+ try{await putSop(item);document.getElementById('formMsg').textContent='သိမ်းပြီးပါပြီ။';clearForm();renderList();showTab('list');showQr(item)}catch(e){alert('သိမ်းမရပါ။ Browser storage နေရာလွတ်ကို စစ်ဆေးပါ။ '+e)}
+}
+function fileToData(f){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)})}
+async function renderList(){let q=(document.getElementById('search')?.value||'').toLowerCase(),items=await allSops();document.getElementById('totalCount').textContent='SOP: '+items.length;let el=document.getElementById('sopList');el.innerHTML='';let filtered=items.filter(x=>(x.code+' '+x.title+' '+x.department).toLowerCase().includes(q));if(!filtered.length){el.innerHTML='<p class="muted">SOP မရှိသေးပါ။ Add SOP မှ စတင်ထည့်သွင်းပါ။</p>';return}
+ filtered.forEach(x=>{let d=document.createElement('div');d.className='item';let info=document.createElement('div');info.innerHTML='<h3></h3><div class="muted"></div>';info.querySelector('h3').textContent=x.title;info.querySelector('.muted').textContent=x.code+' • '+(x.department||'No department')+' • '+(x.version||'No revision');let actions=document.createElement('div');actions.className='row';[['View',()=>viewSop(x.id)],['QR',()=>showQr(x)],['Edit',()=>editSop(x.id)],['Delete',()=>removeSop(x.id)]].forEach(([t,fn],i)=>{let b=document.createElement('button');b.textContent=t;if(i===3)b.className='danger';else if(i===0)b.className='secondary';b.onclick=fn;actions.appendChild(b)});d.append(info,actions);el.appendChild(d)})}
+async function viewSop(id){let x=await getSop(id);if(!x)return;stopScanner();document.getElementById('home').classList.add('hidden');document.getElementById('qrModal').classList.add('hidden');document.getElementById('viewer').classList.remove('hidden');document.getElementById('viewCode').textContent=x.code;document.getElementById('viewTitle').textContent=x.title;document.getElementById('viewMeta').textContent=[x.department,x.version].filter(Boolean).join(' • ');document.getElementById('viewContent').textContent=x.content||'စာသားအကြောင်းအရာ မထည့်ထားပါ။';let a=document.getElementById('pdfArea');if(x.pdfData){a.classList.remove('hidden');let link=document.getElementById('pdfLink');link.href=x.pdfData;link.textContent='Open PDF: '+x.pdfName}else a.classList.add('hidden')}
+function backHome(){document.getElementById('viewer').classList.add('hidden');document.getElementById('home').classList.remove('hidden');showTab('list')}
+async function editSop(id){let x=await getSop(id);editingId=id;['code','title','department','version','content'].forEach(k=>document.getElementById(k).value=x[k]||'');document.getElementById('pdf').value='';showTab('add');document.getElementById('formMsg').textContent=x.pdfName?'လက်ရှိ PDF: '+x.pdfName+' (အသစ်ရွေးပါက အစားထိုးမည်)':'';window.scrollTo(0,0)}
+async function removeSop(id){if(confirm('ဒီ SOP ကို ဖျက်မှာ သေချာပါသလား။')){await deleteSop(id);renderList()}}
+function makeLink(x){let base=document.getElementById('baseUrl').value.trim();if(base)return base.replace(/\/$/,'')+'?sop='+encodeURIComponent(x.id);return location.href.split('?')[0]+'?sop='+encodeURIComponent(x.id)}
+function showQr(x){document.getElementById('qrModal').classList.remove('hidden');document.getElementById('qrTitle').textContent=x.code+' - '+x.title;currentQrLink=makeLink(x);document.getElementById('qrLinkText').textContent=currentQrLink;let q=document.getElementById('qrcode');q.innerHTML='';if(window.QRCode)new QRCode(q,{text:currentQrLink,width:190,height:190});else q.textContent='QR library မရနိုင်ပါ။ Internet ချိတ်ဆက်ပါ။';document.getElementById('qrModal').scrollIntoView({behavior:'smooth'})}
+function closeQr(){document.getElementById('qrModal').classList.add('hidden')}
+function copyQrLink(){if(navigator.clipboard)navigator.clipboard.writeText(currentQrLink).then(()=>alert('Link ကို Copy လုပ်ပြီးပါပြီ။'));else prompt('ဒီ link ကို copy လုပ်ပါ',currentQrLink)}
+function printQr(){window.print()}
+function printQr(){let box=document.getElementById('qrModal');box.classList.add('print-area');window.print();box.classList.remove('print-area')}
+async function openById(id){let x=await getSop(id);if(x){viewSop(id)}else{document.getElementById('scanMsg').textContent='ဒီ QR နဲ့သက်ဆိုင်တဲ့ SOP ကို ဒီ Browser မှာ မတွေ့ပါ။ Website Database/Hosting ကို စစ်ဆေးပါ။';showTab('scan')}}
+function openManualLink(){let v=document.getElementById('manualUrl').value.trim();try{let u=new URL(v);let id=u.searchParams.get('sop');if(id)openById(id);else alert('မှန်ကန်တဲ့ SOP QR link မဟုတ်ပါ။')}catch(e){alert('Link မှန်ကန်စွာ ထည့်ပါ။')}}
+async function startScanner(){if(!window.Html5Qrcode){alert('QR Scanner library မရနိုင်ပါ။ Internet ချိတ်ဆက်ပါ။');return}try{scanner=new Html5Qrcode('reader');await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:240}},text=>{try{let u=new URL(text);let id=u.searchParams.get('sop');if(id){stopScanner();openById(id)}else document.getElementById('scanMsg').textContent='SOP QR link မဟုတ်ပါ။'}catch(e){document.getElementById('scanMsg').textContent='ဖတ်မရတဲ့ QR link ဖြစ်ပါတယ်။'}},()=>{});document.getElementById('scanMsg').textContent='Camera ဖွင့်ထားပါတယ်။ QR Code ကို ချိန်ပါ။'}catch(e){alert('Camera ဖွင့်မရပါ။ HTTPS Website သို့မဟုတ် localhost မှာ ဖွင့်ပြီး Camera permission ပေးပါ။ '+e)}}
+async function stopScanner(){if(scanner){try{if(scanner.isScanning)await scanner.stop();scanner.clear()}catch(e){}scanner=null}}
+(async()=>{try{await openDb();await renderList();let id=new URLSearchParams(location.search).get('sop');if(id)openById(id)}catch(e){alert('Browser က IndexedDB ကို အသုံးပြုခွင့်မပေးပါ။ Chrome/Edge နဲ့ ပြန်ဖွင့်ပါ။')}})();
+</script>
+</body></html>
